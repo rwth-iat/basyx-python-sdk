@@ -251,11 +251,67 @@ visible_items := [item |
 # --- rights --------------------------------------------------------------------------------------------------------
 
 # Granted rights must cover every right the operation requires. A request that addresses no operation requires no
-# right and is never granted. For operations that require CREATE or UPDATE depending on whether the resource exists,
-# the existence is not checked yet, so both are required.
+# right and is never granted.
 grants(rights) if {
+	not create_or_update
 	count(required_rights) > 0
 	every right in required_rights {
 		right in rights
 	}
 }
+
+# Operations such as PUT /shells/{id} require CREATE if the resource does not exist yet and UPDATE if it does
+# (IDTA-01002 v3.2, Operation to RIGHT Mapping). Only a caller who has one of the two rights but not the other needs
+# the lookup; if it fails, that caller is denied.
+create_or_update if required_rights == {"CREATE", "UPDATE"}
+
+grants(rights) if {
+	create_or_update
+	"CREATE" in rights
+	"UPDATE" in rights
+}
+
+grants(rights) if {
+	create_or_update
+	"CREATE" in rights
+	resource_exists == false
+}
+
+grants(rights) if {
+	create_or_update
+	"UPDATE" in rights
+	resource_exists == true
+}
+
+# --- existence of resources ----------------------------------------------------------------------------------------
+
+# Whether the resource exists is asked from the server behind the gateway with a HEAD request to the request path
+# (without query), which a server answers like GET without content (RFC 9110, section 9.3.2). The server is found
+# through ACCESS_CONTROL_UPSTREAMS in the environment of the OPA process: whitespace-separated entries
+# "<path prefix>=<base URL>", e.g. "/repository=http://repository:80", in the same format as the response filter's
+# FILTER_UPSTREAMS. The prefix must match exactly one entry. 2xx means the resource exists, 404 that it does not;
+# any other answer leaves it undecided.
+upstreams contains [prefix, trim_suffix(url, "/")] if {
+	some entry in regex.split(`\s+`, trim_space(object.get(runtime_env, "ACCESS_CONTROL_UPSTREAMS", "")))
+	[prefix, url] := split(entry, "=")
+	prefix != ""
+	url != ""
+}
+
+upstream_urls contains concat("", [url, request_path]) if {
+	some [prefix, url] in upstreams
+	prefix_matches(prefix, request_path)
+}
+
+existence_status := response.status_code if {
+	count(upstream_urls) == 1
+	some url in upstream_urls
+	response := http.send({"method": "HEAD", "url": url, "timeout": "1s", "raise_error": false})
+}
+
+resource_exists if {
+	existence_status >= 200
+	existence_status < 300
+}
+
+resource_exists := false if existence_status == 404

@@ -51,7 +51,7 @@ the pinned image versions. The values reach the components as follows:
 | --- | --- |
 | Envoy, Web UI | `config-renderer` service renders `*.tmpl` with `envsubst` before they start |
 | Keycloak | resolves `${...}` placeholders in `keycloak/realm.json` during the import |
-| OPA | `ACCESS_CONTROL_API_VERSION` overrides `api_version` in `policy_data/data.json` |
+| OPA | `ACCESS_CONTROL_API_VERSION` overrides `api_version` in `policy_data/data.json`; `ACCESS_CONTROL_UPSTREAMS` names the servers it asks whether a resource exists (see [Rights](#rights)) |
 | BaSyx servers | `API_BASE_PATH` |
 | `e2e_test.py` | reads the same `.env` |
 
@@ -76,7 +76,7 @@ specification leaves some points open; the policy handles them as follows:
 | `CLAIM` | Names a top-level claim of the token, e.g. `roles`. A list-valued claim stands for each of its values: `$eq` holds if any value is equal, `$ne` if none is, and the other comparisons if they hold for any value. Roles are compared as `{"$eq": [{"$attribute": {"CLAIM": "roles"}}, {"$strVal": "admin"}]}`. |
 | `ROUTE` | The path of an API operation below the API base path (`api_base_paths`), e.g. `/shells`, as in the examples of the specification. Without `*` it matches exactly; ending in `*` it matches every path that starts with the part before the `*`; `*` alone matches the whole API. A `ROUTE` applies to every server whose API has that path (e.g. `/description`). |
 | `IDENTIFIABLE`, `DESCRIPTOR` | `$aas`, `$sm`, `$cd`, `$aasdesc` and `$smdesc` with an identifier or `"*"`. They cover the requests that address the object by its identifier (see `routes` below), and its entries in lists (see `collections`). |
-| `PUT` and other create-or-replace operations | Require `CREATE` and `UPDATE` until the policy checks whether the resource exists. |
+| `PUT` and other create-or-replace operations | Require `CREATE` if the resource does not exist and `UPDATE` if it does (see [Rights](#rights)). |
 
 Supported are `DEFATTRIBUTES`, `DEFACLS`, `DEFOBJECTS` and `DEFFORMULAS`; the objects `ROUTE`, `IDENTIFIABLE` and
 `DESCRIPTOR`; and formulas with `$and`, `$or`, `$not`, `$boolean` and the comparisons `$eq`, `$ne`, `$gt`, `$ge`,
@@ -126,8 +126,14 @@ of IDTA-01002 v3.2, taken over unchanged. In short:
 | `invoke`, `invoke-async`, `operation-status`, `operation-results` | `EXECUTE` |
 | `POST /lookup/shellsByAssetLink`, `POST /query/shell-descriptors`, `POST /query/submodel-descriptors` | `VIEW` |
 
-`CREATE` or `UPDATE` means that the right depends on whether the resource already exists. The policy does not check
-this yet and requires both. `HEAD` requires the rights of `GET`. A trailing slash addresses the same operation. A request that matches no operation, e.g. an unknown path or
+`CREATE` or `UPDATE` means that the right depends on whether the resource already exists. A caller who has both
+rights, or neither, gets the decision directly. For a caller with only one of them, OPA asks the server behind the
+gateway with a `HEAD` request to the same path (without query): `2xx` means the resource exists and requires
+`UPDATE`, `404` means it does not and requires `CREATE`. Any other answer, or no answer within one second, denies the
+request. The servers are set in OPA's environment as `ACCESS_CONTROL_UPSTREAMS`, whitespace-separated entries
+`<path prefix>=<base URL>` in the format of the response filter's `FILTER_UPSTREAMS`, e.g.
+`/repository=http://repository:80`; a request path must match exactly one prefix. `HEAD` requires the rights of
+`GET`. A trailing slash addresses the same operation. A request that matches no operation, e.g. an unknown path or
 method, has no rights and is denied; so are bulk results (`/bulk/status`, `/bulk/result`), which take the rights of
 the request that started them. The BaSyx servers additionally offer qualifier routes, which the example adds through
 `additional_operations` with the rights of the corresponding submodel element operations.
@@ -152,4 +158,9 @@ v3.2 corrects and the BaSyx servers do not offer.
   before filtering (up to `FILTER_MAX_ITEMS`, default 10000). This gets slow for large data sets; filtering in the
   server, e.g. through the AAS query language, would scale better but would couple the layer to the server.
 - Responses that need filtering are only available as JSON; a caller who accepts only XML gets `406`.
+- The existence check costs a `HEAD` request to the server for each `PUT` of a caller with only `CREATE` or only
+  `UPDATE`; the BaSyx Python server builds the full response for it, which is slow for large submodels. It also
+  assumes that the server answers `404` for a missing resource: the BaSyx discovery server answers
+  `GET /lookup/shells/{aasIdentifier}` with `200` and an empty list for an unknown shell, so `POST` on that path
+  always requires `UPDATE` there.
 - Demo users and passwords, no TLS: suitable for local use only.

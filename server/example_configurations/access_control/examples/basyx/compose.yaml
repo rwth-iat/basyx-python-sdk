@@ -160,6 +160,12 @@ services:
     environment:
       # Override api_version of policy_data/data.json (see policy.rego)
       ACCESS_CONTROL_API_VERSION: ${API_VERSION}
+      # Servers that OPA asks whether a resource exists, for PUT requests that require CREATE or UPDATE depending on
+      # it (see policy.rego)
+      ACCESS_CONTROL_UPSTREAMS: >-
+        /repository=http://${REPOSITORY_HOST}:${REPOSITORY_PORT}
+        /registry=http://${REGISTRY_HOST}:${REGISTRY_PORT}
+        /discovery=http://${DISCOVERY_HOST}:${DISCOVERY_PORT}
     # No published ports: Envoy (gRPC, 9191) and the response filter (REST, 8181) reach OPA over the internal network.
     # The OPA REST API has no authentication and would allow reading and replacing the policy.
     volumes:

@@ -25,6 +25,7 @@ fixture := {
 		{"name": "DeleteThing", "method": "DELETE", "path": "/things/{thing}", "rights": ["DELETE"]},
 		{"name": "GetThing-Reference", "method": "GET", "path": "/things/{thing}/$reference", "rights": ["VIEW"]},
 		{"name": "GetThingAttributes", "method": "GET", "path": "/things/{thing}/attributes", "rights": ["READ"]},
+		{"name": "PutThingAttributes", "method": "PUT", "path": "/things/{thing}/attributes", "rights": ["UPDATE"]},
 		{"name": "GetAllParts", "method": "GET", "path": "/things/{thing}/parts", "rights": ["READ"]},
 		{"name": "GetPart", "method": "GET", "path": "/things/{thing}/parts/{part}", "rights": ["READ"]},
 		{"name": "GetSettings", "method": "GET", "path": "/admin/settings", "rights": ["READ"]},
@@ -66,6 +67,7 @@ rules := {"AllAccessPermissionRules": {
 		role_rule("prefixer", ["READ"], [{"ROUTE": "/things/*"}]),
 		role_rule("guest", ["READ"], [{"IDENTIFIABLE": "$aas(\"urn:thing:1\")"}, {"IDENTIFIABLE": "$sm(\"urn:part:1\")"}]),
 		role_rule("auditor", ["READ"], [{"IDENTIFIABLE": "$aas(\"*\")"}, {"IDENTIFIABLE": "$sm(\"*\")"}]),
+		role_rule("thing7_updater", ["UPDATE"], [{"IDENTIFIABLE": "$aas(\"urn:thing:7\")"}]),
 		role_rule("viewer", ["VIEW"], [{"IDENTIFIABLE": "$aas(\"urn:thing:1\")"}]),
 		role_rule("describer", ["READ"], [{"DESCRIPTOR": "$aasdesc(\"*\")"}]),
 		{
@@ -149,12 +151,83 @@ test_request_without_operation_is_denied if {
 	not allowed("GET", "/api", role("owner"))
 }
 
-# Until it is checked whether the resource exists, PUT requires both CREATE and UPDATE. Rights of several rules add up.
-test_create_or_update_requires_both_for_now if {
-	not allowed("PUT", thing("urn:thing:7"), role("creator"))
-	not allowed("PUT", thing("urn:thing:7"), role("updater"))
-	allowed("PUT", thing("urn:thing:7"), roles(["creator", "updater"]))
-	allowed("PUT", thing("urn:thing:7"), role("owner"))
+# --- CREATE or UPDATE -------------------------------------------------------------------------------------------------
+
+# PUT on a resource requires CREATE if it does not exist yet and UPDATE if it does. The policy asks the server behind
+# the gateway with a HEAD request to the same path (see `upstreams`).
+upstreams_env := {"ACCESS_CONTROL_UPSTREAMS": "/ui=http://ui:3000\n  /api=http://things:8080/ "}
+
+# Stand-in for http.send. `lookup` says what the server answers: the resource exists (200, only for a HEAD request
+# to the expected URL), is missing (404), the server fails (500), or it cannot be reached.
+send_mock(request) := {"status_code": 200} if {
+	data.lookup == "existing"
+	request.method == "HEAD"
+	request.url == concat("", ["http://things:8080", thing("urn:thing:7")])
+} else := {"status_code": 404} if {
+	data.lookup == "missing"
+} else := {"status_code": 500} if {
+	data.lookup == "server_error"
+} else := {"status_code": 0, "error": {"code": "eval_http_send_network_error"}}
+
+put_allowed(path, claims, lookup) if {
+	authz.allow with input as request("PUT", path, claims)
+		with data.access_control as fixture
+		with data.AllAccessPermissionRules as rules.AllAccessPermissionRules
+		with authz.runtime_env as upstreams_env
+		with http.send as send_mock
+		with data.lookup as lookup
+}
+
+test_create_is_enough_for_a_missing_resource if {
+	put_allowed(thing("urn:thing:7"), role("creator"), "missing")
+	not put_allowed(thing("urn:thing:7"), role("updater"), "missing")
+}
+
+test_update_is_enough_for_an_existing_resource if {
+	put_allowed(thing("urn:thing:7"), role("updater"), "existing")
+	not put_allowed(thing("urn:thing:7"), role("creator"), "existing")
+}
+
+# The lookup goes to the upstream of the path, without the query string.
+test_existence_is_looked_up_with_head_on_the_same_path if {
+	put_allowed(concat("", [thing("urn:thing:7"), "?level=deep"]), role("updater"), "existing")
+	not put_allowed(thing("urn:thing:8"), role("updater"), "existing")
+}
+
+# If it cannot be found out whether the resource exists, a caller with only one of the rights is denied.
+test_failed_lookup_denies_create_and_update if {
+	not put_allowed(thing("urn:thing:7"), role("creator"), "failing")
+	not put_allowed(thing("urn:thing:7"), role("updater"), "failing")
+	not put_allowed(thing("urn:thing:7"), role("creator"), "server_error")
+	not put_allowed(thing("urn:thing:7"), role("updater"), "server_error")
+}
+
+test_lookup_needs_an_upstream if {
+	not authz.allow with input as request("PUT", thing("urn:thing:7"), role("creator"))
+		with data.access_control as fixture
+		with data.AllAccessPermissionRules as rules.AllAccessPermissionRules
+		with authz.runtime_env as {}
+		with http.send as send_mock
+		with data.lookup as "missing"
+}
+
+# A caller with both rights or with neither needs no lookup (a failing one would deny). Rights of several rules add up.
+test_both_rights_need_no_lookup if {
+	put_allowed(thing("urn:thing:7"), roles(["creator", "updater"]), "failing")
+	put_allowed(thing("urn:thing:7"), role("owner"), "failing")
+	not put_allowed(thing("urn:thing:7"), role("reader"), "existing")
+}
+
+# The rights may also come from rules on the resource itself.
+test_create_or_update_on_identifiables if {
+	put_allowed(thing("urn:thing:7"), role("thing7_updater"), "existing")
+	not put_allowed(thing("urn:thing:7"), role("thing7_updater"), "missing")
+}
+
+# Operations that require only UPDATE need no lookup.
+test_update_only_operation_needs_no_lookup if {
+	put_allowed(concat("", [thing("urn:thing:7"), "/attributes"]), role("updater"), "failing")
+	not put_allowed(concat("", [thing("urn:thing:7"), "/attributes"]), role("creator"), "missing")
 }
 
 # As in AAS Part 4, rules only allow: a more specific rule cannot take away what a broader one grants.
