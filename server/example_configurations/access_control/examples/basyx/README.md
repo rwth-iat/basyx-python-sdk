@@ -42,6 +42,48 @@ e.g. BaSyx Java, point `REPOSITORY_HOST`/`REPOSITORY_PORT` etc. to them.
 The UI is locked to the gateway with `ENDPOINT_CONFIG_AVAILABLE: "false"`, so users cannot bypass it by entering backend
 URLs.
 
+### Token optional or required
+
+Whether a request to the AAS servers needs a token is set in the `rules` of the `jwt_authn` filter in
+[`envoy.yaml.tmpl`](envoy.yaml.tmpl). Choose the variant that fits the access rules:
+
+| Variant | Use when | Envoy configuration |
+| --- | --- | --- |
+| Token optional (default) | a rule grants rights to `ANONYMOUS` | `requires_any` with `provider_name: keycloak` and `allow_missing: {}` |
+| Token required | no rule grants rights to `ANONYMOUS` | `provider_name: keycloak` only |
+
+Token optional, as shipped:
+
+```yaml
+requires:
+  requires_any:
+    requirements:
+      - provider_name: keycloak
+      - allow_missing: {}
+```
+
+Envoy lets requests without a token through to OPA, and the access rules decide: rules for `ANONYMOUS` grant access,
+everything else gets `401` with `WWW-Authenticate: Bearer` from OPA. Changing who may access without a token only
+needs a change of the rules.
+
+Token required:
+
+```yaml
+requires:
+  provider_name: keycloak
+```
+
+Envoy itself answers requests without a token with `401` and `WWW-Authenticate: Bearer realm="<request URL>"`; they
+never reach OPA, so rules for `ANONYMOUS` grant nothing to callers without a token (they still apply to callers with
+one). Use this variant to reject such requests before they cost an authorization call, or as a second safeguard
+against rules that grant `ANONYMOUS` more than intended.
+
+In both variants a token that is sent must be valid, otherwise Envoy answers `401`. After a change, restart Envoy
+(`docker compose up -d --force-recreate config-renderer envoy`). With the token required, the end-to-end tests that
+access the example without a token fail by design (`test_anyone_reads_only_the_example_shell`,
+`test_denied_request_without_token_asks_for_one`, `test_forged_claims_header_without_token_grants_nothing` and
+`test_responses_that_need_filtering_are_only_sent_as_json`).
+
 ## Rules
 
 The access rules are in [`policy_data/access_rules.json`](policy_data/access_rules.json), in the JSON serialization of
