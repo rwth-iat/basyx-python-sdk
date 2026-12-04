@@ -211,3 +211,128 @@ class XMLSerializationSchemaTest(unittest.TestCase):
         parser = etree.XMLParser(schema=aas_schema)
         file.seek(0)
         etree.parse(file, parser=parser)
+
+
+def _texts(element: etree._Element, path: str) -> list:
+    """Texts of the elements at the ``/``-separated path of AAS tags below *element*"""
+    return [e.text for e in element.iterfind("/".join(xml_serialization.NS_AAS + tag for tag in path.split("/")))]
+
+
+def _external_reference(value: str) -> model.ExternalReference:
+    return model.ExternalReference((model.Key(model.KeyTypes.GLOBAL_REFERENCE, value),))
+
+
+class XMLSerializationOrderTest(unittest.TestCase):
+    """
+    Collections that are unordered according to the specification must be serialized in a canonical order, so that
+    serializing the same data always yields the same document, independent of the hash seed.
+    """
+
+    VALUES = ["x2", "x1", "x0"]
+    SORTED = sorted(VALUES)
+
+    def test_extensions_sorted_by_name_ok(self) -> None:
+        submodel = model.Submodel("urn:sm", extension=[model.Extension(v) for v in self.VALUES])
+        elm = xml_serialization.submodel_to_xml(submodel)
+        self.assertEqual(self.SORTED, _texts(elm, "extensions/extension/name"))
+
+    def test_extension_refers_to_sorted_ok(self) -> None:
+        extension = model.Extension("e", refers_to=[
+            model.ModelReference((model.Key(model.KeyTypes.SUBMODEL, v),), model.Submodel) for v in self.VALUES])
+        elm = xml_serialization.extension_to_xml(extension)
+        self.assertEqual(self.SORTED, _texts(elm, "refersTo/reference/keys/key/value"))
+
+    def test_supplemental_semantic_ids_sorted_ok(self) -> None:
+        submodel = model.Submodel(
+            "urn:sm", supplemental_semantic_id=[_external_reference(v) for v in self.VALUES])
+        elm = xml_serialization.submodel_to_xml(submodel)
+        self.assertEqual(self.SORTED, _texts(elm, "supplementalSemanticIds/reference/keys/key/value"))
+
+    def test_qualifiers_sorted_by_type_ok(self) -> None:
+        submodel = model.Submodel(
+            "urn:sm", qualifier=[model.Qualifier(v, model.datatypes.String) for v in self.VALUES])
+        elm = xml_serialization.submodel_to_xml(submodel)
+        self.assertEqual(self.SORTED, _texts(elm, "qualifiers/qualifier/type"))
+
+    def test_embedded_data_specifications_and_value_list_sorted_ok(self) -> None:
+        content = model.DataSpecificationIEC61360(
+            model.PreferredNameTypeIEC61360({"en": "name"}),
+            value_list={model.ValueReferencePair(v, _external_reference(v)) for v in self.VALUES},
+        )
+        submodel = model.Submodel("urn:sm", embedded_data_specifications=[
+            model.EmbeddedDataSpecification(_external_reference(v), content) for v in self.VALUES])
+        elm = xml_serialization.submodel_to_xml(submodel)
+        eds = "embeddedDataSpecifications/embeddedDataSpecification/"
+        self.assertEqual(self.SORTED, _texts(elm, eds + "dataSpecification/keys/key/value"))
+        # all three EmbeddedDataSpecifications share the same content
+        self.assertEqual(self.SORTED * 3, _texts(elm, eds + "dataSpecificationContent/dataSpecificationIec61360/"
+                                                            "valueList/valueReferencePairs/valueReferencePair/value"))
+
+    def test_lang_string_sets_sorted_by_language_ok(self) -> None:
+        prop = model.Property("prop", model.datatypes.String,
+                              description=model.MultiLanguageTextType({"fr": "t", "en": "t", "de": "t"}))
+        elm = xml_serialization.property_to_xml(prop)
+        self.assertEqual(["de", "en", "fr"], _texts(elm, "description/langStringTextType/language"))
+
+    def test_asset_information_specific_asset_ids_sorted_ok(self) -> None:
+        info = model.AssetInformation(specific_asset_id=[model.SpecificAssetId(v, "v") for v in self.VALUES])
+        elm = xml_serialization.asset_information_to_xml(info)
+        self.assertEqual(self.SORTED, _texts(elm, "specificAssetIds/specificAssetId/name"))
+
+    def test_concept_description_is_case_of_sorted_ok(self) -> None:
+        cd = model.ConceptDescription("urn:cd", is_case_of={_external_reference(v) for v in self.VALUES})
+        elm = xml_serialization.concept_description_to_xml(cd)
+        self.assertEqual(self.SORTED, _texts(elm, "isCaseOf/reference/keys/key/value"))
+
+    def test_asset_administration_shell_submodels_sorted_ok(self) -> None:
+        aas = model.AssetAdministrationShell(
+            model.AssetInformation(global_asset_id="urn:asset"), "urn:aas",
+            submodel={model.ModelReference((model.Key(model.KeyTypes.SUBMODEL, v),), model.Submodel)
+                      for v in self.VALUES})
+        elm = xml_serialization.asset_administration_shell_to_xml(aas)
+        self.assertEqual(self.SORTED, _texts(elm, "submodels/reference/keys/key/value"))
+
+    def test_submodel_elements_sorted_by_id_short_ok(self) -> None:
+        submodel = model.Submodel("urn:sm", submodel_element=[
+            model.SubmodelElementCollection(v, value=[model.Property(p, model.datatypes.String) for p in self.VALUES])
+            for v in self.VALUES])
+        elm = xml_serialization.submodel_to_xml(submodel)
+        smc = "submodelElements/submodelElementCollection/"
+        self.assertEqual(self.SORTED, _texts(elm, smc + "idShort"))
+        self.assertEqual(self.SORTED * 3, _texts(elm, smc + "value/property/idShort"))
+
+    def test_submodel_element_list_keeps_order_ok(self) -> None:
+        # SubmodelElementList.value is ordered according to the specification
+        sml = model.SubmodelElementList("sml", model.Property, value=[
+            model.Property(None, model.datatypes.String, v) for v in self.VALUES],
+            value_type_list_element=model.datatypes.String)
+        elm = xml_serialization.submodel_element_list_to_xml(sml)
+        self.assertEqual(self.VALUES, _texts(elm, "value/property/value"))
+
+    def test_annotations_sorted_by_id_short_ok(self) -> None:
+        are = model.AnnotatedRelationshipElement(
+            "are", _external_reference("a"), _external_reference("b"),
+            annotation=[model.Property(v, model.datatypes.String) for v in self.VALUES])
+        elm = xml_serialization.annotated_relationship_element_to_xml(are)
+        self.assertEqual(self.SORTED, _texts(elm, "annotations/property/idShort"))
+
+    def test_operation_variables_sorted_by_id_short_ok(self) -> None:
+        operation = model.Operation("op", input_variable=[model.Property(v, model.datatypes.String)
+                                                          for v in self.VALUES])
+        elm = xml_serialization.operation_to_xml(operation)
+        self.assertEqual(self.SORTED, _texts(elm, "inputVariables/operationVariable/value/property/idShort"))
+
+    def test_entity_statements_and_specific_asset_ids_sorted_ok(self) -> None:
+        entity = model.Entity(
+            "entity", model.EntityType.SELF_MANAGED_ENTITY,
+            statement=[model.Property(v, model.datatypes.String) for v in self.VALUES],
+            specific_asset_id=[model.SpecificAssetId(v, "v") for v in self.VALUES])
+        elm = xml_serialization.entity_to_xml(entity)
+        self.assertEqual(self.SORTED, _texts(elm, "statements/property/idShort"))
+        self.assertEqual(self.SORTED, _texts(elm, "specificAssetIds/specificAssetId/name"))
+
+    def test_object_store_identifiables_sorted_by_id_ok(self) -> None:
+        store: model.DictIdentifiableStore[model.Identifiable] = model.DictIdentifiableStore(
+            [model.Submodel(v) for v in self.VALUES])
+        elm = xml_serialization.object_store_to_xml_element(store)
+        self.assertEqual(self.SORTED, _texts(elm, "submodels/submodel/id"))

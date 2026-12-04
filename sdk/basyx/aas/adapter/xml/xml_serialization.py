@@ -38,7 +38,7 @@ from lxml import etree
 
 from basyx.aas import model
 
-from .. import _generic
+from .. import _generic, _ordering
 
 NS_AAS = _generic.XML_NS_AAS
 
@@ -101,7 +101,7 @@ def abstract_classes_to_xml(tag: str, obj: object) -> etree._Element:
     if isinstance(obj, model.HasExtension):
         if obj.extension:
             et_extension = _generate_element(NS_AAS + "extensions")
-            for extension in obj.extension:
+            for extension in sorted(obj.extension, key=_ordering.extension_sort_key):
                 if isinstance(extension, model.Extension):
                     et_extension.append(
                         extension_to_xml(extension, tag=NS_AAS + "extension")
@@ -137,7 +137,9 @@ def abstract_classes_to_xml(tag: str, obj: object) -> etree._Element:
             et_supplemental_semantic_ids = _generate_element(
                 NS_AAS + "supplementalSemanticIds"
             )
-            for supplemental_semantic_id in obj.supplemental_semantic_id:
+            for supplemental_semantic_id in sorted(
+                obj.supplemental_semantic_id, key=_ordering.reference_sort_key
+            ):
                 et_supplemental_semantic_ids.append(
                     reference_to_xml(supplemental_semantic_id, NS_AAS + "reference")
                 )
@@ -145,7 +147,7 @@ def abstract_classes_to_xml(tag: str, obj: object) -> etree._Element:
     if isinstance(obj, model.Qualifiable):
         if obj.qualifier:
             et_qualifier = _generate_element(NS_AAS + "qualifiers")
-            for qualifier in obj.qualifier:
+            for qualifier in sorted(obj.qualifier, key=_ordering.qualifier_sort_key):
                 et_qualifier.append(
                     qualifier_to_xml(qualifier, tag=NS_AAS + "qualifier")
                 )
@@ -155,7 +157,9 @@ def abstract_classes_to_xml(tag: str, obj: object) -> etree._Element:
             et_embedded_data_specifications = _generate_element(
                 NS_AAS + "embeddedDataSpecifications"
             )
-            for eds in obj.embedded_data_specifications:
+            for eds in sorted(
+                obj.embedded_data_specifications, key=_ordering.embedded_data_specification_sort_key
+            ):
                 et_embedded_data_specifications.append(
                     embedded_data_specification_to_xml(eds)
                 )
@@ -206,7 +210,7 @@ def lang_string_set_to_xml(obj: model.LangStringSet, tag: str) -> etree._Element
         }.items()
     }
     et_lss = _generate_element(name=tag)
-    for language, text in obj.items():
+    for language, text in sorted(obj.items()):
         et_ls = _generate_element(name=LANG_STRING_SET_TAGS[type(obj)])
         et_ls.append(_generate_element(name=NS_AAS + "language", text=language))
         et_ls.append(_generate_element(name=NS_AAS + "text", text=text))
@@ -358,7 +362,7 @@ def extension_to_xml(
         et_extension.append(_value_to_xml(obj.value, obj.value_type))  # type: ignore # (value_type could be None)
     if len(obj.refers_to) > 0:
         refers_to = _generate_element(NS_AAS + "refersTo")
-        for reference in obj.refers_to:
+        for reference in sorted(obj.refers_to, key=_ordering.reference_sort_key):
             refers_to.append(reference_to_xml(reference, NS_AAS + "reference"))
         et_extension.append(refers_to)
     return et_extension
@@ -396,7 +400,7 @@ def value_list_to_xml(
     """
     et_value_list = _generate_element(tag)
     et_value_reference_pairs = _generate_element(NS_AAS + "valueReferencePairs")
-    for aas_reference_pair in obj:
+    for aas_reference_pair in sorted(obj, key=_ordering.value_reference_pair_sort_key):
         et_value_reference_pairs.append(
             value_reference_pair_to_xml(
                 aas_reference_pair, NS_AAS + "valueReferencePair"
@@ -456,7 +460,7 @@ def asset_information_to_xml(
         )
     if obj.specific_asset_id:
         et_specific_asset_id = _generate_element(name=NS_AAS + "specificAssetIds")
-        for specific_asset_id in obj.specific_asset_id:
+        for specific_asset_id in sorted(obj.specific_asset_id, key=_ordering.specific_asset_id_sort_key):
             et_specific_asset_id.append(
                 specific_asset_id_to_xml(specific_asset_id, NS_AAS + "specificAssetId")
             )
@@ -486,7 +490,7 @@ def concept_description_to_xml(
     et_concept_description = abstract_classes_to_xml(tag, obj)
     if obj.is_case_of:
         et_is_case_of = _generate_element(NS_AAS + "isCaseOf")
-        for reference in obj.is_case_of:
+        for reference in sorted(obj.is_case_of, key=_ordering.reference_sort_key):
             et_is_case_of.append(reference_to_xml(reference, NS_AAS + "reference"))
         et_concept_description.append(et_is_case_of)
     return et_concept_description
@@ -619,7 +623,7 @@ def asset_administration_shell_to_xml(
     )
     if obj.submodel:
         et_submodels = _generate_element(NS_AAS + "submodels")
-        for reference in obj.submodel:
+        for reference in sorted(obj.submodel, key=_ordering.reference_sort_key):
             et_submodels.append(reference_to_xml(reference, tag=NS_AAS + "reference"))
         et_aas.append(et_submodels)
     return et_aas
@@ -673,7 +677,7 @@ def submodel_to_xml(
     et_submodel = abstract_classes_to_xml(tag, obj)
     if obj.submodel_element:
         et_submodel_elements = _generate_element(NS_AAS + "submodelElements")
-        for submodel_element in obj.submodel_element:
+        for submodel_element in sorted(obj.submodel_element, key=_ordering.referable_sort_key):
             et_submodel_elements.append(submodel_element_to_xml(submodel_element))
         et_submodel.append(et_submodel_elements)
     return et_submodel
@@ -829,7 +833,7 @@ def submodel_element_collection_to_xml(
     et_submodel_element_collection = abstract_classes_to_xml(tag, obj)
     if obj.value:
         et_value = _generate_element(NS_AAS + "value")
-        for submodel_element in obj.value:
+        for submodel_element in sorted(obj.value, key=_ordering.referable_sort_key):
             et_value.append(submodel_element_to_xml(submodel_element))
         et_submodel_element_collection.append(et_value)
     return et_submodel_element_collection
@@ -908,7 +912,7 @@ def annotated_relationship_element_to_xml(
     et_annotated_relationship_element = relationship_element_to_xml(obj, tag)
     if obj.annotation:
         et_annotations = _generate_element(name=NS_AAS + "annotations")
-        for data_element in obj.annotation:
+        for data_element in sorted(obj.annotation, key=_ordering.referable_sort_key):
             et_annotations.append(data_element_to_xml(data_element))
         et_annotated_relationship_element.append(et_annotations)
     return et_annotated_relationship_element
@@ -952,7 +956,7 @@ def operation_to_xml(
     ):
         if nss:
             et_variables = _generate_element(tag)
-            for submodel_element in nss:
+            for submodel_element in sorted(nss, key=_ordering.referable_sort_key):
                 et_variables.append(operation_variable_to_xml(submodel_element))
             et_operation.append(et_variables)
     return et_operation
@@ -982,7 +986,7 @@ def entity_to_xml(obj: model.Entity, tag: str = NS_AAS + "entity") -> etree._Ele
     et_entity = abstract_classes_to_xml(tag, obj)
     if obj.statement:
         et_statements = _generate_element(NS_AAS + "statements")
-        for statement in obj.statement:
+        for statement in sorted(obj.statement, key=_ordering.referable_sort_key):
             et_statements.append(submodel_element_to_xml(statement))
         et_entity.append(et_statements)
     if obj.entity_type:
@@ -997,7 +1001,7 @@ def entity_to_xml(obj: model.Entity, tag: str = NS_AAS + "entity") -> etree._Ele
         )
     if obj.specific_asset_id:
         et_specific_asset_id = _generate_element(name=NS_AAS + "specificAssetIds")
-        for specific_asset_id in obj.specific_asset_id:
+        for specific_asset_id in sorted(obj.specific_asset_id, key=_ordering.specific_asset_id_sort_key):
             et_specific_asset_id.append(
                 specific_asset_id_to_xml(specific_asset_id, NS_AAS + "specificAssetId")
             )
@@ -1150,19 +1154,19 @@ def object_store_to_xml_element(data: model.AbstractObjectStore) -> etree._Eleme
         et_asset_administration_shells = etree.Element(
             NS_AAS + "assetAdministrationShells"
         )
-        for aas_obj in asset_administration_shells:
+        for aas_obj in sorted(asset_administration_shells, key=_ordering.identifiable_sort_key):
             et_asset_administration_shells.append(
                 asset_administration_shell_to_xml(aas_obj)
             )
         root.append(et_asset_administration_shells)
     if submodels:
         et_submodels = etree.Element(NS_AAS + "submodels")
-        for sub_obj in submodels:
+        for sub_obj in sorted(submodels, key=_ordering.identifiable_sort_key):
             et_submodels.append(submodel_to_xml(sub_obj))
         root.append(et_submodels)
     if concept_descriptions:
         et_concept_descriptions = etree.Element(NS_AAS + "conceptDescriptions")
-        for con_obj in concept_descriptions:
+        for con_obj in sorted(concept_descriptions, key=_ordering.identifiable_sort_key):
             et_concept_descriptions.append(concept_description_to_xml(con_obj))
         root.append(et_concept_descriptions)
 
