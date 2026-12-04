@@ -693,6 +693,43 @@ class AASXReaderTest(unittest.TestCase):
         finally:
             os.unlink(filename)
 
+    def test_read_missing_supplementary_file(self) -> None:
+        # ---- Arrange ----
+        # the writer only warns about missing files in failsafe mode, so it produces a package without them
+        aas = model.AssetAdministrationShell(
+            model.AssetInformation(
+                global_asset_id="urn:asset:1",
+                default_thumbnail=model.Resource("/aasx/missing.png", "image/png"),
+            ),
+            "urn:aas:1",
+        )
+        sm = model.Submodel("urn:sm:1", submodel_element=[
+            model.File("f", "application/pdf", "/aasx/missing.pdf")])
+        sm2 = model.Submodel("urn:sm:2")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            filename = os.path.join(tmpdir, "missing.aasx")
+            with self.assertLogs(level="WARNING"):
+                with aasx.AASXWriter(filename, failsafe=True) as writer:
+                    writer.write_all_aas_objects(
+                        "/aasx/data.json", model.DictIdentifiableStore([aas, sm, sm2]),
+                        aasx.DictSupplementaryFileContainer())
+
+            # ---- Act & Assert ----
+            # failsafe: log, skip the file and read everything
+            objects: model.DictIdentifiableStore[model.Identifiable] = model.DictIdentifiableStore()
+            with self.assertLogs(level="WARNING") as log:
+                with aasx.AASXReader(filename, failsafe=True) as reader:
+                    ids = reader.read_into(objects, aasx.DictSupplementaryFileContainer())
+            self.assertEqual({"urn:aas:1", "urn:sm:1", "urn:sm:2"}, ids)
+            self.assertIn("/aasx/missing.png", "\n".join(log.output))
+            self.assertIn("/aasx/missing.pdf", "\n".join(log.output))
+
+            # non-failsafe: raise
+            with self.assertRaises(KeyError) as cm:
+                with aasx.AASXReader(filename, failsafe=False) as reader:
+                    reader.read_into(model.DictIdentifiableStore(), aasx.DictSupplementaryFileContainer())
+            self.assertIn("/aasx/missing.", cm.exception.args[0])
+
 
 class AASXWriterReferencedSubmodelsTest(unittest.TestCase):
     def test_only_referenced_submodels(self):

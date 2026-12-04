@@ -397,11 +397,18 @@ class AASXReader:
         logger.debug(
             f"Reading supplementary file {absolute_name} from AASX package ..."
         )
-        with self.reader.open_part(absolute_name) as p:
-            final_name = file_store.add_file(
+        try:
+            p = self.reader.open_part(absolute_name)
+        except KeyError:
+            # our own AASXWriter writes such packages in failsafe mode
+            if not self.failsafe:
+                raise
+            logger.warning(f"Skipping supplementary file {absolute_name}, since it is not in the AASX package")
+            return None
+        with p:
+            return file_store.add_file(
                 absolute_name, p, self.reader.get_content_type(absolute_name)
             )
-        return final_name
 
 
 class AASXWriter:
