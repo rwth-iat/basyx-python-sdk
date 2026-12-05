@@ -6,6 +6,8 @@ This package contains different kinds of adapters.
 * :ref:`xml <adapter.xml.__init__>`: This package offers an adapter for serialization and deserialization of BaSyx
   Python SDK objects to/from XML.
 * :ref:`aasx <adapter.aasx>`: This package offers functions for reading and writing AASX-files.
+* :ref:`yaml <adapter.yaml>`: This module offers an adapter for serialization and deserialization of BaSyx
+  Python SDK objects to/from YAML, with the data of the JSON format.
 """
 
 from pathlib import Path

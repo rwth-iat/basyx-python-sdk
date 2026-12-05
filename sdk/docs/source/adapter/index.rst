@@ -12,3 +12,4 @@ Adapter of AAS-Objects from and to different file-formats
    json
    xml
    aasx
+   yaml

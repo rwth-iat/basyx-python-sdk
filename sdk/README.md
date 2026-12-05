@@ -9,7 +9,7 @@ for Industry 4.0 Systems.
 
 * Modelling of AASs as Python objects
 * Reading and writing of AASX package files
-* (De-)serialization of AAS objects into/from JSON and XML
+* (De-)serialization of AAS objects into/from JSON and XML, and YAML (not part of the AAS specification)
 * Storing of AAS objects in CouchDB, Backend infrastructure for easy expansion 
 * Compliance checking of AAS XML and JSON files
 
@@ -43,6 +43,9 @@ The BaSyx Python SDK requires the following Python packages to be installed for 
 * `pyecma376-2` (Apache License v2.0)
 * `urllib3` (MIT License)
 
+Optional dependency for YAML (de-)serialization (see the `yaml` extra in `pyproject.toml`):
+* `PyYAML` (MIT License)
+
 
 Development/testing/documentation/example dependencies:
 * `mypy` (MIT License)
@@ -54,6 +57,8 @@ Development/testing/documentation/example dependencies:
 * `hypothesis` (MPL v2.0)
 * `lxml-stubs` (Apache License)
 * `types-python-dateutil` (Apache License v2.0)
+* `PyYAML` (MIT License)
+* `types-PyYAML` (Apache License v2.0)
 
 Dependencies for building the documentation (see the `docs` extra in `pyproject.toml`):
 * `Sphinx` and its dependencies (BSD 2-clause License, MIT License, Apache License)

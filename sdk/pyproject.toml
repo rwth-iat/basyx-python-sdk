@@ -54,6 +54,11 @@ dev = [
     "hypothesis~=6.13",
     "types-python-dateutil",
     "lxml-stubs~=0.5.1",
+    "pyyaml>=6.0",
+    "types-PyYAML",
+]
+yaml = [
+    "pyyaml>=6.0",
 ]
 docs= [
     "sphinx~=8.2",
