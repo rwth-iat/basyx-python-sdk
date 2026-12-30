@@ -247,8 +247,8 @@ class ModellingKind(Enum):
 @unique
 class AssetKind(Enum):
     """
-    Enumeration for denoting whether an asset is a type asset or an instance asset or role asset or whether this kind of
-    classification is not applicable.
+    Enumeration for denoting whether an asset is a type asset or an instance asset or a batch asset or a role asset or
+    whether this kind of classification is not applicable.
 
     .. note::
         :attr:`~.AssetKind.INSTANCE` becomes an individual entity of a type, for example a device, by defining
@@ -260,13 +260,15 @@ class AssetKind(Enum):
     :cvar TYPE: Type asset
     :cvar INSTANCE: Instance asset
     :cvar ROLE: Role asset
-    :cvar NOT_APPLICABLE: Neither a type asset nor an instance asset nor a role asset
+    :cvar BATCH: Batch asset
+    :cvar NOT_APPLICABLE: None of the other asset kinds
     """
 
     TYPE = 0
     INSTANCE = 1
     NOT_APPLICABLE = 2
     ROLE = 3
+    BATCH = 4
 
 
 class QualifierKind(Enum):

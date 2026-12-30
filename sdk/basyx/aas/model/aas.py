@@ -27,7 +27,8 @@ class AssetInformation:
 
     **Constraint AASd-131:**  The globalAssetId or at least one specificAssetId shall be defined for AssetInformation.
 
-    :ivar asset_kind: Denotes whether the Asset is of :class:`~basyx.aas.model.base.AssetKind` ``TYPE`` or ``INSTANCE``.
+    :ivar asset_kind: Denotes whether the Asset is of :class:`~basyx.aas.model.base.AssetKind` ``TYPE``, ``INSTANCE``,
+                      ``BATCH``, ``ROLE`` or none of these kinds is applicable (``NOT_APPLICABLE``).
                       Default is ``INSTANCE``.
     :ivar global_asset_id: :class:`~basyx.aas.model.base.Identifier` modelling the identifier of the asset the AAS is
                            representing.

@@ -407,15 +407,11 @@ class Range(DataElement):
     """
     A range is a :class:`~.DataElement` that has a range value.
 
-    **Constraint AASd-013:** In case of a range with ``kind=Instance`` either the min or the max value or both
-    need to be defined
-
     :ivar id_short: Identifying string of the element within its name space. (inherited from
                     :class:`~basyx.aas.model.base.Referable`)
     :ivar value_type: Data type of the min and max
-    :ivar min: The minimum value of the range. If the min value is missing then the value is assumed to be negative
-               infinite
-    :ivar max: The maximum of the range. If the max value is missing then the value is assumed to be positive infinite
+    :ivar min: The minimum value of the range
+    :ivar max: The maximum value of the range
     :ivar display_name: Can be provided in several languages. (inherited from :class:`~basyx.aas.model.base.Referable`)
     :ivar category: The category is a value that gives further meta information w.r.t. to the class of the element.
                      It affects the expected existence of attributes and the applicability of constraints.
