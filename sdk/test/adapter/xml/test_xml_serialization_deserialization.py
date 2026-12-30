@@ -74,6 +74,20 @@ class XMLSerializationDeserializationTest(unittest.TestCase):
         checker = AASDataChecker(raise_immediately=True)
         checker.check_identifiable_store(identifiable_store, data)
 
+    def test_asset_kind_batch_serialization_deserialization(self) -> None:
+        aas = model.AssetAdministrationShell(
+            model.AssetInformation(model.AssetKind.BATCH, global_asset_id="http://example.org/Batch"),
+            "http://example.org/AAS",
+        )
+        file = io.BytesIO()
+        write_aas_xml_file(file=file, data=model.DictIdentifiableStore([aas]))
+        self.assertIn(b"<aas:assetKind>Batch</aas:assetKind>", file.getvalue())
+
+        file.seek(0)
+        result = read_aas_xml_file(file, failsafe=False).get_item(aas.id)
+        assert isinstance(result, model.AssetAdministrationShell)
+        self.assertIs(result.asset_information.asset_kind, model.AssetKind.BATCH)
+
 
 class XMLSerializationDeserializationSingleObjectTest(unittest.TestCase):
     def test_submodel_serialization_deserialization(self) -> None:

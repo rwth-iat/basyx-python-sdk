@@ -70,6 +70,20 @@ class JsonSerializationDeserializationTest(unittest.TestCase):
             checker = AASDataChecker(raise_immediately=True)
             example_aas.check_full_example(checker, json_identifiable_store)
 
+    def test_asset_kind_batch_serialization_deserialization(self) -> None:
+        aas = model.AssetAdministrationShell(
+            model.AssetInformation(model.AssetKind.BATCH, global_asset_id="http://example.org/Batch"),
+            "http://example.org/AAS",
+        )
+        file = io.StringIO()
+        write_aas_json_file(file=file, data=model.DictIdentifiableStore([aas]))
+        self.assertIn('"assetKind": "Batch"', file.getvalue())
+
+        file.seek(0)
+        result = read_aas_json_file(file, failsafe=False).get_item(aas.id)
+        assert isinstance(result, model.AssetAdministrationShell)
+        self.assertIs(result.asset_information.asset_kind, model.AssetKind.BATCH)
+
 
 class JsonSerializationDeserializationTest2(unittest.TestCase):
     def test_example_mandatory_attributes_serialization_deserialization(self) -> None:

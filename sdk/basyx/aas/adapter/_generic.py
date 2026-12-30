@@ -61,6 +61,7 @@ ASSET_KIND: Dict[model.AssetKind, str] = {
     model.AssetKind.INSTANCE: "Instance",
     model.AssetKind.NOT_APPLICABLE: "NotApplicable",
     model.AssetKind.ROLE: "Role",
+    model.AssetKind.BATCH: "Batch",
 }
 
 QUALIFIER_KIND: Dict[model.QualifierKind, str] = {
