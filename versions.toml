@@ -9,7 +9,7 @@ ruff = "0.16.0"
 
 # Spec versions, consumed by CI pipeline.
 [spec]
-aas = "v3.1.2"
+aas = "v3.2.0"
 api_version = "v3.1"
 
 # This section lists entries that are expected in a certain modules config.toml
