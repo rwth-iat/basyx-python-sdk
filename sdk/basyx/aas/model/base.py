@@ -902,6 +902,10 @@ class Referable(HasExtension, metaclass=abc.ABCMeta):
                 2,
                 "The id_short must contain only letters, digits underscore and hyphen",
             )
+        if len(test_id_short) < 2:
+            raise AASConstraintViolation(
+                2, "The id_short must consist of at least two characters"
+            )
         if not test_id_short[0].isalpha():
             raise AASConstraintViolation(2, "The id_short must start with a letter")
         if test_id_short.endswith("-"):
