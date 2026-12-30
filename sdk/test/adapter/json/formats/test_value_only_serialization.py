@@ -611,24 +611,24 @@ class TestValueOnlyJsonEncoderBlobValue(unittest.TestCase):
 class TestValueOnlyJsonEncoderOrder(unittest.TestCase):
     def test_submodel_elements_sorted_by_id_short_ok(self):
         submodel = model.Submodel("https://example.org/Submodel", submodel_element=[
-            model.Property("c", model.datatypes.String, "c"),
-            model.Property("a", model.datatypes.String, "a"),
-            model.Property("b", model.datatypes.String, "b"),
+            model.Property("cc", model.datatypes.String, "c"),
+            model.Property("aa", model.datatypes.String, "a"),
+            model.Property("bb", model.datatypes.String, "b"),
         ])
 
         out_str = json.dumps(submodel, cls=ValueOnlyJsonEncoder)
 
-        self.assertEqual('{"a": "a", "b": "b", "c": "c"}', out_str)
+        self.assertEqual('{"aa": "a", "bb": "b", "cc": "c"}', out_str)
 
     def test_submodel_element_collection_value_sorted_by_id_short_ok(self):
         collection = model.SubmodelElementCollection("Collection", [
-            model.Property("b", model.datatypes.String, "b"),
-            model.Property("a", model.datatypes.String, "a"),
+            model.Property("bb", model.datatypes.String, "b"),
+            model.Property("aa", model.datatypes.String, "a"),
         ])
 
         out_str = json.dumps(collection, cls=ValueOnlyJsonEncoder)
 
-        self.assertEqual('{"a": "a", "b": "b"}', out_str)
+        self.assertEqual('{"aa": "a", "bb": "b"}', out_str)
 
     def test_annotations_sorted_by_id_short_ok(self):
         relationship = model.AnnotatedRelationshipElement(
@@ -636,26 +636,26 @@ class TestValueOnlyJsonEncoderOrder(unittest.TestCase):
             first=model.ExternalReference((model.Key(model.KeyTypes.GLOBAL_REFERENCE, "first"),)),
             second=model.ExternalReference((model.Key(model.KeyTypes.GLOBAL_REFERENCE, "second"),)),
             annotation=[
-                model.Property("b", model.datatypes.String, "b"),
-                model.Property("a", model.datatypes.String, "a"),
+                model.Property("bb", model.datatypes.String, "b"),
+                model.Property("aa", model.datatypes.String, "a"),
             ],
         )
 
         out_str = json.dumps(relationship, cls=ValueOnlyJsonEncoder)
         parsed_output = json.loads(out_str)
 
-        self.assertEqual(["a", "b"], list(parsed_output["annotations"]))
+        self.assertEqual(["aa", "bb"], list(parsed_output["annotations"]))
 
     def test_entity_statements_sorted_by_id_short_ok(self):
         entity = model.Entity("Entity", model.EntityType.CO_MANAGED_ENTITY, statement=[
-            model.Property("b", model.datatypes.String, "b"),
-            model.Property("a", model.datatypes.String, "a"),
+            model.Property("bb", model.datatypes.String, "b"),
+            model.Property("aa", model.datatypes.String, "a"),
         ])
 
         out_str = json.dumps(entity, cls=ValueOnlyJsonEncoder)
         parsed_output = json.loads(out_str)
 
-        self.assertEqual(["a", "b"], list(parsed_output["statements"]))
+        self.assertEqual(["aa", "bb"], list(parsed_output["statements"]))
 
     def test_entity_specific_asset_ids_sorted_ok(self):
         entity = model.Entity("Entity", model.EntityType.SELF_MANAGED_ENTITY, specific_asset_id=[
@@ -674,21 +674,21 @@ class TestValueOnlyJsonEncoderOrder(unittest.TestCase):
 
     def test_submodel_core_containers_without_value_sorted_by_id_short_ok(self):
         submodel = model.Submodel("https://example.org/Submodel", submodel_element=[
-            model.SubmodelElementCollection("a", [model.Operation("Operation")]),
-            model.Property("b", model.datatypes.String, "b"),
+            model.SubmodelElementCollection("aa", [model.Operation("Operation")]),
+            model.Property("bb", model.datatypes.String, "b"),
         ])
 
         out_str = json.dumps(submodel, cls=ValueOnlyJsonEncoder, deep=False)
 
-        self.assertEqual('{"a": {}, "b": "b"}', out_str)
+        self.assertEqual('{"aa": {}, "bb": "b"}', out_str)
 
     def test_entity_core_containers_without_value_sorted_by_id_short_ok(self):
         entity = model.Entity("Entity", model.EntityType.CO_MANAGED_ENTITY, statement=[
-            model.SubmodelElementCollection("a", [model.Operation("Operation")]),
-            model.Property("b", model.datatypes.String, "b"),
+            model.SubmodelElementCollection("aa", [model.Operation("Operation")]),
+            model.Property("bb", model.datatypes.String, "b"),
         ])
 
         out_str = json.dumps(entity, cls=ValueOnlyJsonEncoder, deep=False)
         parsed_output = json.loads(out_str)
 
-        self.assertEqual(["a", "b"], list(parsed_output["statements"]))
+        self.assertEqual(["aa", "bb"], list(parsed_output["statements"]))

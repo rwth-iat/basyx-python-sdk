@@ -701,9 +701,9 @@ class Referable(HasExtension, metaclass=abc.ABCMeta):
     **Constraint AASd-001:** In case of a referable element not being an identifiable element the
     idShort is mandatory and used for referring to the element in its name space.
 
-    **Constraint AASd-002:** idShort shall only feature letters, digits, underscore (``_``), hyphen (``-``);
-    starting mandatory with a letter and not ending with a hyphen.
-    I.e. ``^[a-zA-Z]|[a-zA-Z][a-zA-Z0-9_-]*[a-zA-Z0-9_]$``
+    **Constraint AASd-002:** idShort shall consist of at least two characters and shall only feature letters,
+    digits, hyphen (``-``) and underscore (``_``); starting mandatory with a letter, and not ending with a hyphen.
+    I.e. ``^[a-zA-Z][a-zA-Z0-9_-]*[a-zA-Z0-9_]+$``
 
     **Constraint AASd-004:** Add parent in case of non-identifiable elements.
 
@@ -884,9 +884,9 @@ class Referable(HasExtension, metaclass=abc.ABCMeta):
         """
         Validates an id_short against Constraint AASd-002 and :class:`NameType` restrictions.
 
-        **Constraint AASd-002:** idShort shall only feature letters, digits, underscore (``_``), hyphen (``-``);
-        starting mandatory with a letter and not ending with a hyphen.
-        I.e. ``^[a-zA-Z]|[a-zA-Z][a-zA-Z0-9_-]*[a-zA-Z0-9_]$``
+        **Constraint AASd-002:** idShort shall consist of at least two characters and shall only feature letters,
+        digits, hyphen (``-``) and underscore (``_``); starting mandatory with a letter, and not ending with a hyphen.
+        I.e. ``^[a-zA-Z][a-zA-Z0-9_-]*[a-zA-Z0-9_]+$``
 
         :param id_short: The id_short to validate
         :raises ValueError: If the id_short doesn't comply to the constraints imposed by :class:`NameType`
@@ -917,9 +917,9 @@ class Referable(HasExtension, metaclass=abc.ABCMeta):
         """
         Check the input string
 
-        **Constraint AASd-002:** idShort shall only feature letters, digits, underscore (``_``), hyphen (``-``);
-        starting mandatory with a letter and not ending with a hyphen.
-        I.e. ``^[a-zA-Z]|[a-zA-Z][a-zA-Z0-9_-]*[a-zA-Z0-9_]$``
+        **Constraint AASd-002:** idShort shall consist of at least two characters and shall only feature letters,
+        digits, hyphen (``-``) and underscore (``_``); starting mandatory with a letter, and not ending with a hyphen.
+        I.e. ``^[a-zA-Z][a-zA-Z0-9_-]*[a-zA-Z0-9_]+$``
 
         **Constraint AASd-022:** idShort of non-identifiable referables shall be unique in its namespace
         (case-sensitive)
