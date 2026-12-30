@@ -129,8 +129,14 @@ class ReferableTest(unittest.TestCase):
         self.assertEqual("asdASd-123_", test_object.id_short)
         test_object.id_short = "AAs12_"
         self.assertEqual("AAs12_", test_object.id_short)
-        test_object.id_short = "A"
-        self.assertEqual("A", test_object.id_short)
+        test_object.id_short = "Ab"
+        self.assertEqual("Ab", test_object.id_short)
+        with self.assertRaises(model.AASConstraintViolation) as cm:
+            test_object.id_short = "A"
+        self.assertEqual(
+            "The id_short must consist of at least two characters (Constraint AASd-002)",
+            str(cm.exception),
+        )
         with self.assertRaises(model.AASConstraintViolation) as cm:
             test_object.id_short = "Test-"
         self.assertEqual(
